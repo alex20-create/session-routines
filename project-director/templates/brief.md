@@ -4,9 +4,11 @@ or briefs file. Rules every work session follows go once at the top of that
 file, not in each brief, for example:
 
 ## Rules for every work session
-1. Read only these rules, your own brief and the sections it names.
+1. Read these rules and your own brief first. A brief's «Read» is all you
+   read; its «Starting points» are where you begin.
 2. Start with the first check in DIRECTING.md; no answer means BLOCKED.
-3. Build only what the brief lists; ideas go in the report, one line each.
+3. With a «Build» list, build only that; ideas go in the report, one line
+   each. With a «Follow leads» section, explore as it says.
 4. Done is the user's acceptance check, not yours. When the user answers it,
    or the fit question, in your session, record the answer in your report, in
    their words, before you say DONE: otherwise the director asks them again.
@@ -17,8 +19,14 @@ file, not in each brief, for example:
 8. If you end BLOCKED, commit your hand-over note first: what was decided and
    how, what you wait for, what is left.
 
-A research or document brief writes its acceptance lines so they can be
-counted, plus one line about fit that the user judges from a short summary.
+A piece whose result is a finding, a comparison, a shortlist or a verdict uses
+exploration-brief.md. Any other document brief writes its acceptance lines so
+they can be counted, plus one line about fit that the user judges from a short
+summary.
+
+A check of one fixed target adds «Target» after «Resources»: what is checked,
+who set that scope, and every caveat about how it was chosen. Its «Report»
+repeats «Target».
 
 Delete this comment.
 -->
