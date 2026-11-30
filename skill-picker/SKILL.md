@@ -468,7 +468,10 @@ skills in these sessions, whatever the local map says about searching.
   line.
 - If another installed skill also asks to run at the start of every
   conversation (using-superpowers, for example), this one goes first and only
-  recommends. The other decides afterwards how the chosen skills are applied.
+  recommends, with that skill's own skills in the proposal when they fit.
+  Once the user confirms, the confirmed list is the plan: the chosen skills
+  run in that order, and nothing is added to it without telling the user
+  first.
 
 ## Style
 
