@@ -16,6 +16,13 @@ from pathlib import Path
 
 HOME = Path.home() / ".claude"
 SESSION_ID = re.compile(r"[A-Za-z0-9-]+")
+# Relative cost of each kind of token. This is not the plan's own accounting.
+WEIGHTS = {
+    "input_tokens": 1,
+    "cache_creation_input_tokens": 2,
+    "cache_read_input_tokens": 0.1,
+    "output_tokens": 5,
+}
 
 
 @dataclass(frozen=True)
@@ -222,6 +229,151 @@ def run_hook(payload: dict, config: Config, state_dir: Path, now: datetime) -> d
     return {}
 
 
+def _blocks(entry: dict, kind: str) -> list[dict]:
+    """Return the content blocks of one type in an entry's message."""
+    message = entry.get("message")
+    content = message.get("content") if isinstance(message, dict) else None
+    if not isinstance(content, list):
+        return []
+    return [block for block in content
+            if isinstance(block, dict) and block.get("type") == kind]
+
+
+def _text_length(content) -> int:
+    if isinstance(content, str):
+        return len(content)
+    if not isinstance(content, list):
+        return 0
+    texts = (block.get("text") for block in content if isinstance(block, dict))
+    return sum(len(text) for text in texts if isinstance(text, str))
+
+
+def report(session_id: str, projects: Path, config: Config) -> dict:
+    """Describe one session. Raise LookupError unless it is the only match."""
+    if not SESSION_ID.fullmatch(session_id):
+        raise LookupError(session_id)
+    matches = list(projects.glob(f"*/{session_id}.jsonl"))
+    reading = read_session(matches[0]) if len(matches) == 1 else None
+    if reading is None:
+        raise LookupError(session_id)
+
+    replies = {}  # message ID -> (time, model)
+    tools = {}  # tool use ID -> tool name
+    results = {}  # tool use ID -> number of text characters
+    for entry in _entries(matches[0], b'"usage"', b'"tool_result"'):
+        if entry.get("isSidechain"):
+            continue
+        for block in _blocks(entry, "tool_use"):
+            tools[block.get("id")] = block.get("name")
+        for block in _blocks(entry, "tool_result"):
+            results[block.get("tool_use_id")] = _text_length(block.get("content"))
+        message = _reply_message(entry)
+        moment = _parse_time(entry.get("timestamp"))
+        if message and moment and _context_size(message["usage"]) > 0:
+            replies.setdefault(message.get("id"), (moment, message.get("model")))
+
+    times = sorted(moment for moment, _ in replies.values())[-10:]
+    gaps = [after - before for before, after in zip(times, times[1:])]
+    models = {}
+    for _, model in replies.values():
+        models[model] = models.get(model, 0) + 1
+    largest = sorted(results.items(), key=lambda item: -item[1])[:5]
+    return {
+        "tokens": reading.tokens,
+        "size_limit": config.size_limit,
+        "pause_minutes": config.pause_minutes,
+        "recent_gap_minutes": int(max(gaps, default=timedelta()).total_seconds() // 60),
+        "compactions": reading.compactions,
+        "waiting": reading.waiting,
+        "calls": len(replies),
+        "models": models,
+        "largest_results": [{"tool": tools.get(result_id, "unknown"), "chars": chars}
+                            for result_id, chars in largest if chars > 0],
+    }
+
+
+@dataclass
+class _Call:
+    usage: dict
+    time: datetime
+    file: Path
+    subagent: bool
+
+    def spend(self) -> float:
+        return sum(weight * _count(self.usage, key) for key, weight in WEIGHTS.items())
+
+
+def _week_calls(projects: Path, start: datetime, end: datetime) -> list[_Call]:
+    calls = {}  # message ID -> call, so that each message counts once
+    for path in sorted(projects.rglob("*.jsonl")):
+        subagent = ("subagents" in path.relative_to(projects).parts
+                    or path.name.startswith("agent-"))
+        try:
+            if path.stat().st_mtime < start.timestamp():
+                continue
+            for entry in _entries(path, b'"usage"'):
+                message = _reply_message(entry)
+                moment = _parse_time(entry.get("timestamp"))
+                if not message or not message.get("id"):
+                    continue
+                if moment is None or not start <= moment <= end:
+                    continue
+                usage = message["usage"]
+                known = calls.setdefault(
+                    message["id"], _Call(usage, moment, path, subagent))
+                if _count(usage, "output_tokens") >= _count(known.usage, "output_tokens"):
+                    known.usage = usage
+        except OSError:
+            continue  # The file was removed or locked while reading.
+    return list(calls.values())
+
+
+def week(projects: Path, now: datetime, days: int = 7) -> dict:
+    """Measure the weighted spend of the last days, across every session."""
+    calls = _week_calls(projects, now - timedelta(days=days), now)
+    total = sum(call.spend() for call in calls)
+
+    def share(part: float) -> float:
+        return part / total if total else 0
+
+    def usage_share(key: str) -> float:
+        return share(sum(WEIGHTS[key] * _count(call.usage, key) for call in calls))
+
+    sessions = {}  # main file -> its calls
+    for call in calls:
+        if not call.subagent:
+            sessions.setdefault(call.file, []).append(call)
+    rewrites = []
+    for session in sessions.values():
+        session.sort(key=lambda call: call.time)
+        for before, call in zip(session, session[1:]):
+            written = _count(call.usage, "cache_creation_input_tokens")
+            if written >= 50_000 and call.time - before.time >= timedelta(minutes=60):
+                rewrites.append(written)
+    large = [call for call in calls if _context_size(call.usage) >= 200_000]
+    heaviest = sorted((sum(call.spend() for call in session)
+                       for session in sessions.values()), reverse=True)[:10]
+    return {
+        "calls": len(calls),
+        "weighted_total": round(total),
+        "input_share": usage_share("input_tokens"),
+        "cache_write_share": usage_share("cache_creation_input_tokens"),
+        "cache_read_share": usage_share("cache_read_input_tokens"),
+        "output_share": usage_share("output_tokens"),
+        "large_context_call_share": len(large) / len(calls) if calls else 0,
+        "large_context_spend_share": share(sum(call.spend() for call in large)),
+        "pause_rewrites": {
+            "count": len(rewrites),
+            "tokens": sum(rewrites),
+            "spend_share": share(
+                WEIGHTS["cache_creation_input_tokens"] * sum(rewrites)),
+        },
+        "top_10_spend_share": share(sum(heaviest)),
+        "subagent_spend_share": share(
+            sum(call.spend() for call in calls if call.subagent)),
+    }
+
+
 def _parse_args(argv: list[str]) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
@@ -229,6 +381,11 @@ def _parse_args(argv: list[str]) -> argparse.Namespace:
     hook.add_argument("--config", type=Path)
     hook.add_argument("--state-dir", type=Path,
                       default=HOME / "session-weight" / "state")
+    one = commands.add_parser("report", help="describe one session")
+    one.add_argument("--session", default=os.environ.get("CLAUDE_CODE_SESSION_ID", ""))
+    one.add_argument("--config", type=Path)
+    recent = commands.add_parser("week", help="measure the last days")
+    recent.add_argument("--days", type=int, default=7)
     return parser.parse_args(argv)
 
 
@@ -254,7 +411,17 @@ def _hook_main(argv: list[str]) -> int:
 def main(argv: list[str]) -> int:
     if argv[:1] == ["hook"]:
         return _hook_main(argv)
-    _parse_args(argv)
+    args = _parse_args(argv)
+    projects = HOME / "projects"
+    if args.command == "week":
+        result = week(projects, datetime.now(timezone.utc), args.days)
+    else:
+        try:
+            result = report(args.session, projects, load_config(args.config))
+        except LookupError:
+            print(json.dumps({"error": "session not identified"}))
+            return 1
+    print(json.dumps(result, indent=2))
     return 0
 
 

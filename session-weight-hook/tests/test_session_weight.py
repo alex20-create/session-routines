@@ -19,7 +19,7 @@ sys.path.insert(0, str(SCRIPT.parent))
 sys.dont_write_bytecode = True
 
 from session_weight import (  # noqa: E402
-    Config, Reading, State, decide, load_config, read_session)
+    Config, Reading, State, decide, load_config, read_session, report, week)
 
 T0 = datetime(2026, 1, 1, 10, 0, tzinfo=timezone.utc)
 
@@ -206,6 +206,95 @@ class HookCommandTest(TempDirTest):
         # "../x" would land beside the state folder, so look outside it too.
         self.assertFalse(self.state_dir.exists() and any(self.state_dir.iterdir()))
         self.assertFalse((Path(self.tmp) / "x.json").exists())
+
+
+def call(message_id, at, input=0, write=0, read=0, output=0):
+    """An assistant entry with every kind of usage set."""
+    entry = reply(read, at.isoformat())
+    entry["message"]["id"] = message_id
+    entry["message"]["usage"].update(
+        input_tokens=input, cache_creation_input_tokens=write, output_tokens=output)
+    return entry
+
+
+class ProjectsTest(TempDirTest):
+    """Base class with a made-up projects folder, its files dated T0."""
+
+    def setUp(self):
+        super().setUp()
+        self.projects = Path(self.tmp) / "projects"
+        self.projects.mkdir()
+
+    def transcript(self, name, *entries):
+        path = self.projects / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("".join(json.dumps(e) + "\n" for e in entries), encoding="utf-8")
+        os.utime(path, (T0.timestamp(), T0.timestamp()))
+        return path
+
+
+class ReportTest(ProjectsTest):
+    def test_report_counts_and_hides_text(self):
+        first = call("msg_a", T0, read=1000)
+        first["message"]["content"] = [{"type": "text", "text": "secret"}]
+        again = call("msg_a", T0 + timedelta(seconds=5), read=1000)
+        again["message"]["content"] = [{"type": "tool_use", "id": "toolu_1", "name": "Read"}]
+        result = {"type": "user", "message": {"role": "user", "content": [
+            {"type": "tool_result", "tool_use_id": "toolu_1",
+             "content": [{"type": "text", "text": "secret" * 2000},
+                         {"type": "image", "source": {"data": "a" * 50_000}}]}]}}
+        second = call("msg_b", T0 + timedelta(minutes=90), read=2000)
+        self.transcript("project/session-1.jsonl", first, again, result, second)
+
+        found = report("session-1", self.projects, Config())
+        self.assertEqual(found["calls"], 2)
+        self.assertEqual(found["tokens"], 2000)
+        self.assertEqual(found["models"], {"test-model": 2})
+        self.assertEqual(found["recent_gap_minutes"], 90)
+        self.assertEqual(found["largest_results"], [{"tool": "Read", "chars": 12000}])
+        self.assertNotIn("secret", json.dumps(found))
+
+    def test_report_needs_exactly_one_match(self):
+        self.transcript("one/twice.jsonl", call("msg_a", T0, read=1000))
+        self.transcript("two/twice.jsonl", call("msg_a", T0, read=1000))
+        self.transcript("x.jsonl", call("msg_a", T0, read=1000))
+        for session_id in ("missing", "twice", "../x"):
+            with self.subTest(session_id), self.assertRaises(LookupError):
+                report(session_id, self.projects, Config())
+
+
+class WeekTest(ProjectsTest):
+    def test_week_matches_known_totals(self):
+        a = call("msg_a", T0 - timedelta(hours=2), write=10_000)
+        b = call("msg_b", T0 - timedelta(hours=1), write=50_000, read=200_000, output=2000)
+        c = call("msg_c", T0 - timedelta(minutes=30), input=10_000)
+        self.transcript("a-main/session-1.jsonl", a, b)
+        self.transcript("b-sub/session-1/subagents/agent-1.jsonl", c, a)
+
+        found = week(self.projects, T0)
+        self.assertEqual(found["calls"], 3)
+        self.assertEqual(found["weighted_total"], 160_000)
+        self.assertEqual(found["pause_rewrites"],
+                         {"count": 1, "tokens": 50_000, "spend_share": 0.625})
+        for key, share in {
+            "cache_write_share": 0.75,
+            "cache_read_share": 0.125,
+            "output_share": 0.0625,
+            "input_share": 0.0625,
+            "large_context_spend_share": 0.8125,
+            "large_context_call_share": 1 / 3,
+            "subagent_spend_share": 0.0625,
+            "top_10_spend_share": 0.9375,
+        }.items():
+            with self.subTest(key):
+                self.assertAlmostEqual(found[key], share)
+
+    def test_week_without_calls_has_zero_shares(self):
+        found = week(self.projects, T0)
+        self.assertEqual(found["calls"], 0)
+        shares = [found["pause_rewrites"]["spend_share"]]
+        shares += [value for key, value in found.items() if key.endswith("_share")]
+        self.assertEqual(shares, [0] * 9)
 
 
 if __name__ == "__main__":
