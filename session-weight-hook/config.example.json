@@ -1,0 +1,7 @@
+{
+  "size_limit": 200000,
+  "size_step": 100000,
+  "pause_minutes": 60,
+  "size_text": "This session holds about {thousands}k tokens of context. Carry on, or run /session-weight to see whether to split or close it.",
+  "pause_text": "It has been about {minutes} minutes since the last reply. This session holds about {thousands}k tokens of context, which may be loaded again now. If you are changing task, a new session may cost less."
+}
