@@ -14,7 +14,8 @@ from dataclasses import asdict, dataclass, fields
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-HOME = Path.home() / ".claude"
+# Claude Code keeps its data here unless this variable moves it.
+HOME = Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude")
 SESSION_ID = re.compile(r"[A-Za-z0-9-]+")
 # Relative cost of each kind of token. This is not the plan's own accounting.
 WEIGHTS = {
@@ -414,6 +415,10 @@ def main(argv: list[str]) -> int:
     args = _parse_args(argv)
     projects = HOME / "projects"
     if args.command == "week":
+        if not projects.is_dir():
+            # Zeros here would look like a real result.
+            print(json.dumps({"error": "projects folder not found"}))
+            return 1
         result = week(projects, datetime.now(timezone.utc), args.days)
     else:
         try:

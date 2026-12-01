@@ -19,7 +19,8 @@ sys.path.insert(0, str(SCRIPT.parent))
 sys.dont_write_bytecode = True
 
 from session_weight import (  # noqa: E402
-    Config, Reading, State, decide, load_config, read_session, report, week)
+    Config, Reading, State, decide, load_config, read_session, report,
+    save_state, week)
 
 T0 = datetime(2026, 1, 1, 10, 0, tzinfo=timezone.utc)
 
@@ -208,6 +209,13 @@ class HookCommandTest(TempDirTest):
         self.assertFalse((Path(self.tmp) / "x.json").exists())
 
 
+    def test_failed_save_shows_no_notice(self):
+        # A file where the state folder should be makes every save fail.
+        self.state_dir.write_text("", encoding="utf-8")
+        self.assertIs(save_state(self.state_dir / "session-1.json", State()), False)
+        self.assertEqual(self.run_hook_command(self.heavy_payload()), "")
+
+
 def call(message_id, at, input=0, write=0, read=0, output=0):
     """An assistant entry with every kind of usage set."""
     entry = reply(read, at.isoformat())
@@ -295,6 +303,33 @@ class WeekTest(ProjectsTest):
         shares = [found["pause_rewrites"]["spend_share"]]
         shares += [value for key, value in found.items() if key.endswith("_share")]
         self.assertEqual(shares, [0] * 9)
+
+
+class ReadingCommandsTest(ProjectsTest):
+    """The report and week commands, with Claude Code's folder moved."""
+
+    def run_command(self, *args, config_dir=None, session=""):
+        env = {**os.environ, "CLAUDE_CONFIG_DIR": str(config_dir or self.tmp),
+               "CLAUDE_CODE_SESSION_ID": session}
+        done = subprocess.run([sys.executable, "-X", "utf8", "-B", str(SCRIPT), *args],
+                              env=env, capture_output=True, encoding="utf-8")
+        self.assertEqual(done.stderr, "")
+        return done.returncode, json.loads(done.stdout)
+
+    def test_report_command_measures_only_the_current_session(self):
+        self.transcript("project/session-1.jsonl", call("msg_a", T0, read=1000))
+        code, found = self.run_command("report", session="session-1")
+        self.assertEqual((code, found["tokens"]), (0, 1000))
+        for session in ("", "session-2"):
+            with self.subTest(session=session):
+                self.assertEqual(self.run_command("report", session=session),
+                                 (1, {"error": "session not identified"}))
+
+    def test_week_command_needs_the_projects_folder(self):
+        self.assertEqual(self.run_command("week")[0], 0)
+        missing = Path(self.tmp) / "missing"
+        self.assertEqual(self.run_command("week", config_dir=missing),
+                         (1, {"error": "projects folder not found"}))
 
 
 if __name__ == "__main__":

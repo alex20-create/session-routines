@@ -44,7 +44,11 @@ python -X utf8 "<this skill's folder>/scripts/session_weight.py" report [--confi
 ```
 
 It finds the session through the `CLAUDE_CODE_SESSION_ID` variable, uses no
-network and prints no message text. It prints:
+network and prints no message text. Inside a subagent, that variable names the
+main session, not the subagent. If you are a subagent, do not run it: say that
+you cannot measure yourself and that the main session has to run this skill.
+
+It prints:
 
 | Field | Meaning |
 |---|---|
@@ -53,7 +57,7 @@ network and prints no message text. It prints:
 | `recent_gap_minutes` | Longest gap between one reply and the next, looking only at the last 10 replies |
 | `compactions` | Times the session has been compacted |
 | `waiting` | True when there has been no reply since the last compaction |
-| `calls`, `models` | Replies so far, and how many came from each model |
+| `calls`, `models` | Replies so far, and how many came from each model over the whole session. It does not show which model is in use now |
 | `largest_results` | Up to five tool results with the most text, as the tool's name and number of characters, over the whole session. Images are not counted, and results from before a compaction may no longer be in the context |
 
 If it prints `{"error": "session not identified"}` or fails in any other way,
@@ -110,9 +114,10 @@ that cover them. The names are those of the skills published with this one:
   `project-director`);
 - choosing a model (for example, `skill-picker`).
 
-About the model, only point out one that looks too high for the work. Do the
-same for the effort level, but only when the user or the session states it:
-the report does not show it, so never guess it.
+About the model, only point out one that looks too high for the work, and
+only when you know that it is the one in use now: the user may have changed it
+during the session. Do the same for the effort level, but only when the user
+or the session states it. The report shows neither, so never guess them.
 
 ## Keep large outputs out of the context
 
