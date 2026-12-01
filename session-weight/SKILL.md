@@ -35,8 +35,8 @@ name for local maps, or one they pick, with one line in their user-level
 
 ## Measure the session
 
-Run the script that comes with this skill, with `python` unless the map gives
-another command. Add `--config` only if the map gives a configuration path,
+Run the script that comes with this skill, with the command the map gives.
+With no map, use `python`, or `python3` where `python` does not exist. Add `--config` only if the map gives a configuration path,
 so that the report uses the same limits as the hook:
 
 ```
@@ -50,7 +50,7 @@ network and prints no message text. It prints:
 |---|---|
 | `tokens` | Context size at the last reply |
 | `size_limit`, `pause_minutes` | The limits in use |
-| `recent_gap_minutes` | Longest gap between two consecutive replies, among the last 10 |
+| `recent_gap_minutes` | Longest gap between one reply and the next, looking only at the last 10 replies |
 | `compactions` | Times the session has been compacted |
 | `waiting` | True when there has been no reply since the last compaction |
 | `calls`, `models` | Replies so far, and how many came from each model |
@@ -80,7 +80,9 @@ Never open, close or compact a session from this skill, even when the
 recommendation is clear. The user decides and acts, or asks for the skill
 that does it.
 
-Add these points only when they apply:
+Add these points only when they apply. When one does not apply, leave it out
+instead of saying so: a short gap, for example, does not make closing here
+cheap.
 
 - **After a pause.** If `recent_gap_minutes` is over `pause_minutes`, say
   that a closing routine in this session loads its context again, so closing
@@ -89,19 +91,24 @@ Add these points only when they apply:
 - **After a compaction.** If `waiting` is true, say that the size is from
   before the compaction, and that the new size will be known after the next
   reply.
-- **Large results.** If a few results hold most of the text, name their tools
-  and say which part of the guidance below would have avoided them.
+- **Large results.** If `largest_results` has results of 10,000 characters or
+  more, name their tools and sizes. The report shows neither what they
+  contained nor the total, so never guess those. Say which part of the
+  guidance below would have helped only when this conversation shows what
+  the result was.
 
 Never turn these figures into a share of the plan's limit. The script cannot
 see that limit, and tokens do not convert to it directly.
 
 ## Leave the rest to other skills
 
-Check the descriptions of the installed skills, and leave to them:
+Check the descriptions of the installed skills, and leave these to the ones
+that cover them. The names are those of the skills published with this one:
 
-- closing the session (in this repository, `wrap-up`);
-- projects directed across several sessions (`project-director`);
-- choosing a model (`skill-picker`).
+- closing the session (for example, `wrap-up`);
+- projects directed across several sessions (for example,
+  `project-director`);
+- choosing a model (for example, `skill-picker`).
 
 About the model, only point out one that looks too high for the work. Do the
 same for the effort level, but only when the user or the session states it:
