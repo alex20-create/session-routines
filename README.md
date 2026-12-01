@@ -1,6 +1,6 @@
 # session-routines
 
-`resume-project`, `skill-picker`, `project-director`, `plan-admin` and `wrap-up`: five routines for [Claude Code](https://claude.com/claude-code) that cover a session from open to close. They are independent skills — each works on its own — but they chain together on purpose, and this repo exists so a change to one does not drift out of sync with the others. `obsidian-project-sync`, the vault-sync step `wrap-up` can call, lives in its own repo, [obsidian-project-sync-skill](https://github.com/alex20-create/obsidian-project-sync-skill): it is useful on its own often enough that it did not belong bundled in here.
+`resume-project`, `skill-picker`, `project-director`, `plan-admin`, `wrap-up` and `session-weight`: six skills for [Claude Code](https://claude.com/claude-code) that cover a session from open to close. They are independent skills — each works on its own — but they chain together on purpose, and this repo exists so a change to one does not drift out of sync with the others. `obsidian-project-sync`, the vault-sync step `wrap-up` can call, lives in its own repo, [obsidian-project-sync-skill](https://github.com/alex20-create/obsidian-project-sync-skill): it is useful on its own often enough that it did not belong bundled in here.
 
 ## How they chain
 
@@ -37,7 +37,7 @@ wrap-up          -> closes the session: memory, handoff, learnings, vault sync (
 | `wrap-up/` | The skill |
 | `wrap-up-hook/` | The `UserPromptSubmit` hook that nudges Claude to run `wrap-up` when the user is closing the chat; not part of the installed skill |
 | `session-weight/` | The skill and its script, which also answers the hook and has a `week` command that measures the last days |
-| `session-weight-hook/` | How to connect the `UserPromptSubmit` hook that warns about large sessions and long pauses, its settings with their default values, and the script's tests; not part of the installed skill |
+| `session-weight-hook/` | How to connect the `UserPromptSubmit` hook that warns about large sessions and long pauses, its settings with their default values, and the script's tests; not part of the installed skill. In the Claude desktop app (tested with Claude Code 2.1.330), the warning was not visible in the Normal transcript view, only in Verbose |
 
 Each skill folder holds exactly what gets installed and packaged: `SKILL.md` plus whatever it references. The three `-scripts`/`-hook` folders are tooling for one skill each, kept out of its folder so building its `.skill` package never picks them up; `wrap-up-hook/settings.example.json` and `session-weight-hook/settings.example.json` show how to wire each hook into `~/.claude/settings.json`. The second one runs the script in the installed skill, so there is no separate hook file to copy.
 
