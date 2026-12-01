@@ -35,12 +35,13 @@ name for local maps, or one they pick, with one line in their user-level
 
 ## Measure the session
 
-Run the script that comes with this skill, with the command the map gives.
-With no map, use `python`, or `python3` where `python` does not exist. Add `--config` only if the map gives a configuration path,
-so that the report uses the same limits as the hook:
+Run the script that comes with this skill. Replace `<python>` with the
+command the map gives. With no map, use `python`, or `python3` where `python`
+does not exist. Add `--config` only if the map gives a configuration path, so
+that the report uses the same limits as the hook:
 
 ```
-python -X utf8 "<this skill's folder>/scripts/session_weight.py" report [--config "<path>"]
+<python> -X utf8 "<this skill's folder>/scripts/session_weight.py" report [--config "<path>"]
 ```
 
 It finds the session through the `CLAUDE_CODE_SESSION_ID` variable, uses no
@@ -84,9 +85,10 @@ Never open, close or compact a session from this skill, even when the
 recommendation is clear. The user decides and acts, or asks for the skill
 that does it.
 
-Add these points only when they apply. When one does not apply, leave it out
-instead of saying so: a short gap, for example, does not make closing here
-cheap.
+Add each of these points only when it applies. Leave out any that does not,
+even to say that all is well: no "no long pause", "no compactions" or "no
+large results". Those lines add nothing to the decision, and a short gap does
+not make closing here cheap.
 
 - **After a pause.** If `recent_gap_minutes` is over `pause_minutes`, say
   that a closing routine in this session loads its context again, so closing
