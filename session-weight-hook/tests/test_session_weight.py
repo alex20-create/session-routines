@@ -5,11 +5,12 @@ python -X utf8 -m unittest discover -s session-weight-hook/tests -v
 import itertools
 import json
 import os
+import subprocess
 import sys
 import tempfile
 import time
 import unittest
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 SCRIPT = (Path(__file__).resolve().parents[2]
@@ -17,7 +18,10 @@ SCRIPT = (Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(SCRIPT.parent))
 sys.dont_write_bytecode = True
 
-from session_weight import read_session  # noqa: E402
+from session_weight import (  # noqa: E402
+    Config, Reading, State, decide, load_config, read_session)
+
+T0 = datetime(2026, 1, 1, 10, 0, tzinfo=timezone.utc)
 
 _ids = itertools.count(1)
 
@@ -102,6 +106,106 @@ class ReadSessionTest(TempDirTest):
         start = time.perf_counter()
         self.assertEqual(read_session(path).tokens, 5000)
         self.assertLess(time.perf_counter() - start, 2)
+
+
+def check(tokens, state=State(), minutes=1, compactions=0, prompt="hi"):
+    return decide(Reading(tokens, T0, compactions, False), state, Config(),
+                  T0 + timedelta(minutes=minutes), prompt)
+
+
+class DecideTest(TempDirTest):
+    def test_size_bands_warn_once_each(self):
+        self.assertEqual(check(199_999).kind, "none")
+        first = check(200_000)
+        self.assertEqual((first.kind, first.state.band), ("notice", 1))
+        self.assertIn("200k", first.text)
+        self.assertEqual(check(299_999, first.state).kind, "none")
+        self.assertEqual(check(300_000, first.state).kind, "notice")
+
+    def test_compaction_restarts_the_count(self):
+        self.assertEqual(check(350_000, State(band=2), compactions=1).kind, "notice")
+
+    def test_pause_warns_once_and_wins(self):
+        self.assertEqual(check(250_000, State(band=1), minutes=60).kind, "none")
+        d = check(250_000, minutes=61)
+        self.assertIn("61 minutes", d.text)
+        self.assertEqual((d.state.band, d.state.pause_seen), (1, T0.isoformat()))
+        self.assertEqual(check(250_000, d.state, minutes=90).kind, "none")
+        self.assertEqual(check(199_999, minutes=90).kind, "none")
+
+    def test_clock_moved_back_is_not_a_pause(self):
+        self.assertEqual(check(250_000, State(band=1), minutes=-90).kind, "none")
+
+    def test_commands_and_waiting_change_nothing(self):
+        d = check(250_000, State(band=0), minutes=90, prompt="  /wrap-up")
+        self.assertEqual((d.kind, d.state), ("none", State()))
+        waiting = Reading(370_000, T0, 1, True)
+        self.assertEqual(decide(waiting, State(), Config(), T0, "hi").kind, "none")
+
+    def test_config_accepts_bom_and_replaces_wrong_values(self):
+        path = Path(self.tmp) / "config.json"
+        path.write_text('{"size_limit": "big", "size_step": -1, "pause_minutes": 30, "size_text": 7}',
+                        encoding="utf-8-sig")
+        self.assertEqual(load_config(path), Config(pause_minutes=30))
+        path.write_text("not json", encoding="utf-8")
+        self.assertEqual(load_config(path), Config())
+        self.assertEqual(load_config(None), Config())
+
+
+class HookCommandTest(TempDirTest):
+    def setUp(self):
+        super().setUp()
+        self.state_dir = Path(self.tmp) / "state"
+
+    def run_hook_command(self, payload, *args):
+        text = payload if isinstance(payload, str) else json.dumps(payload)
+        done = subprocess.run(
+            [sys.executable, "-X", "utf8", "-B", str(SCRIPT), "hook",
+             "--state-dir", str(self.state_dir), *args],
+            input=text, capture_output=True, encoding="utf-8")
+        self.assertEqual((done.returncode, done.stderr), (0, ""))
+        return done.stdout
+
+    def heavy_payload(self, **extra):
+        now = datetime.now(timezone.utc).isoformat()
+        return {"session_id": "session-1", "prompt": "hi",
+                "transcript_path": str(self.write(reply(250_000, now))), **extra}
+
+    def test_command_prints_accents_as_json(self):
+        config = Path(self.tmp) / "config.json"
+        config.write_text(json.dumps({"size_text": "Sesión: {thousands} mil"},
+                                     ensure_ascii=False), encoding="utf-8")
+        payload = self.heavy_payload()
+        out = self.run_hook_command(payload, "--config", str(config))
+        self.assertEqual(json.loads(out), {"systemMessage": "Sesión: 250 mil"})
+        self.assertEqual(self.run_hook_command(payload, "--config", str(config)), "")
+
+    def test_command_is_silent_without_transcript(self):
+        missing = str(Path(self.tmp) / "missing.jsonl")
+        cases = {
+            "no file yet": {"session_id": "s", "prompt": "hi", "transcript_path": missing},
+            "no path": {"session_id": "s", "prompt": "hi"},
+            "bad stdin": "not json",
+        }
+        for name, payload in cases.items():
+            with self.subTest(name):
+                self.assertEqual(self.run_hook_command(payload), "")
+        # argparse exits with code 2 on a bad option, and from a prompt hook
+        # that code would erase the message.
+        with self.subTest("unknown option"):
+            self.assertEqual(self.run_hook_command(self.heavy_payload(), "--typo"), "")
+
+    def test_command_ignores_subagents_and_bad_ids(self):
+        cases = {
+            "subagent": self.heavy_payload(agent_id="agent-1"),
+            "bad id": self.heavy_payload(session_id="../x"),
+        }
+        for name, payload in cases.items():
+            with self.subTest(name):
+                self.assertEqual(self.run_hook_command(payload), "")
+        # "../x" would land beside the state folder, so look outside it too.
+        self.assertFalse(self.state_dir.exists() and any(self.state_dir.iterdir()))
+        self.assertFalse((Path(self.tmp) / "x.json").exists())
 
 
 if __name__ == "__main__":
