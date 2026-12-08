@@ -34,7 +34,7 @@ line alone. -->
 ## Models
 
 - Each brief names its model. A bug that survived two fixes goes one tier up.
-- Tiers to model ids: light `<model id>`, middle `<model id>`, strong `<model id>`.
+- Tiers to model ids: light `<model id>`, middle `<model id>`, strong `<model id>`, top `<model id>` (when the user's plan has one).
 
 ## Clock
 
