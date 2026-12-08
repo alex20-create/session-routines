@@ -24,7 +24,7 @@ One sidebar group per project, named after the project in the user's language. C
   2. As soon as `start_session` returns, call `set_session_model` on the new session with the brief's model. The switch counts from the session's next turn; for a more expensive model the app may show the user an approval card.
   3. When the first turn ends, read its answer to the check (`list_events`) and `get_session`: the check must pass and `model` must be the brief's. Only then send, with `SendMessage`, the usual prompt that points at the brief, less the first tool check, which has run. A wake-up may send it: only starting and archiving need the user's turn.
 
-  When the switch is refused or `get_session` still shows your model, the session holds no brief: tell the user, give them the opening line, and name the started session as ready to archive.
+  When the check fails, send no brief: tell the user what the check showed and handle it as a blocked start, since the session never got the brief that would make it report `BLOCKED`. When the switch is refused or `get_session` still shows your model, the session holds no brief either: tell the user, give them the opening line, and name the started session as ready to archive.
 - `list_sessions` does not show a session's model; `get_session` does. Confirm it there after opening, before telling the user a model cannot be verified.
 
 ## Starting a session
