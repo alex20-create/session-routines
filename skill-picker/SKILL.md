@@ -340,7 +340,7 @@ The form of go-ahead they chose decides what happens to the other options:
   what it does here ("Also using X now, from the other options, to check the
   change before it is shared"). Then carry on without waiting for an answer.
   None of them has to be used. When the work is reported, say in one line
-  which of them were used.
+  which of them were used, or that none was.
 
 The second form is for doing the asked-for work better, never for widening
 it. An optional skill qualifies when it improves how that work is done or
