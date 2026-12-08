@@ -18,13 +18,13 @@ One sidebar group per project, named after the project in the user's language. C
 
 ## Models
 
-- Open each session on the model its brief names, or the one `DIRECTING.md`'s policy gives. A brief that names a tier (light, middle, strong) needs a model id: `DIRECTING.md`'s «Models» maps each tier to one; if it does not, ask the user once and write the answer there.
-- `start_session` opens a session only on a model at or below your own. A session whose brief names a model above yours (a design session on a higher model), or one where you cannot tell which ranks higher, opens in two steps, on the same word from the user that opens the piece:
-  1. Start it without `model`, with a prompt that only runs the first tool check and then waits for the brief. This first turn runs on your model.
+- Open each session on the model its brief names, or the one `DIRECTING.md`'s policy gives. A brief that names a tier (light, middle, strong, top) needs a model id: `DIRECTING.md`'s «Models» maps each tier to one; if it does not, ask the user once and write the answer there.
+- `start_session` opens a session only on a model at or below your own. A session whose brief names a model above yours (a design session on a higher model), or one where you cannot tell which ranks higher, opens in two steps, on the same word from the user that opens the piece. Load `set_session_model` first; when it is missing, start nothing and give the user the exact opening line to start the piece by hand on the brief's model.
+  1. Start it without `model`, with a prompt that runs only the first tool check and then waits for the brief (`Run <first tool check>, say the result, and wait: your brief comes in the next message.`). This first turn runs on your model.
   2. As soon as `start_session` returns, call `set_session_model` on the new session with the brief's model. The switch counts from the session's next turn; for a more expensive model the app may show the user an approval card.
-  3. When the first turn ends, read `get_session`: its `model` must be the brief's. Only then send the prompt that points at the brief, with `SendMessage`. A wake-up may send it: only starting and archiving need the user's turn.
+  3. When the first turn ends, read its answer to the check (`list_events`) and `get_session`: the check must pass and `model` must be the brief's. Only then send, with `SendMessage`, the usual prompt that points at the brief, less the first tool check, which has run. A wake-up may send it: only starting and archiving need the user's turn.
 
-  When the switch is refused, the tool is missing, or `get_session` still shows your model, the session holds no brief: tell the user, give them the exact opening line to start the piece by hand on the brief's model, and name the started session as ready to archive.
+  When the switch is refused or `get_session` still shows your model, the session holds no brief: tell the user, give them the opening line, and name the started session as ready to archive.
 - `list_sessions` does not show a session's model; `get_session` does. Confirm it there after opening, before telling the user a model cannot be verified.
 
 ## Starting a session
