@@ -19,7 +19,12 @@ One sidebar group per project, named after the project in the user's language. C
 ## Models
 
 - Open each session on the model its brief names, or the one `DIRECTING.md`'s policy gives. A brief that names a tier (light, middle, strong) needs a model id: `DIRECTING.md`'s «Models» maps each tier to one; if it does not, ask the user once and write the answer there.
-- A session can be started only on a model at or below the director's own. Run the director on a model at least as high as any session it must start. When it cannot start one, or you cannot tell whether your model ranks above the one asked for, (a design session on a higher model), give the user the exact opening line and let them start it.
+- `start_session` opens a session only on a model at or below your own. A session whose brief names a model above yours (a design session on a higher model), or one where you cannot tell which ranks higher, opens in two steps, on the same word from the user that opens the piece:
+  1. Start it without `model`, with a prompt that only runs the first tool check and then waits for the brief. This first turn runs on your model.
+  2. As soon as `start_session` returns, call `set_session_model` on the new session with the brief's model. The switch counts from the session's next turn; for a more expensive model the app may show the user an approval card.
+  3. When the first turn ends, read `get_session`: its `model` must be the brief's. Only then send the prompt that points at the brief, with `SendMessage`. A wake-up may send it: only starting and archiving need the user's turn.
+
+  When the switch is refused, the tool is missing, or `get_session` still shows your model, the session holds no brief: tell the user, give them the exact opening line to start the piece by hand on the brief's model, and name the started session as ready to archive.
 - `list_sessions` does not show a session's model; `get_session` does. Confirm it there after opening, before telling the user a model cannot be verified.
 
 ## Starting a session
@@ -58,7 +63,7 @@ Where each session works on its own branch, approving a brief authorises its ses
 
 Observed in the Claude desktop app in November 2026; recheck when something behaves differently.
 
-- `start_session` accepts a model only at or below the starting session's own; a higher one is ignored.
+- `start_session` accepts a model only at or below the starting session's own; a higher one is ignored without a word (seen 2026-11-24). `set_session_model` still raises a started session's model: it counts from that session's next turn, and a more expensive model may ask the user's approval on a card (seen working 2026-11-30). How to open such a session: «Models».
 - A turn started by another session's message or by an automated event, including the wake-up when a session the director started ends its turn, cannot start a session. It can only propose a card, and a card cannot carry a working folder. The app states one exception: a wake-up that comes right after the user's own turn may start a step the user asked to have in its own session. That exception does not cover a start that names another folder: with `cwd` the call is refused («it can only start sessions where this one runs, in this project»).
 - A message to a session in mid-turn is queued until that turn ends; `stop_session` makes it run next.
 - Archiving a session archives the idle sessions it started.
@@ -75,7 +80,8 @@ Observed in November 2026. The tools are often deferred: load them with the tool
 
 | What | Tool | Notes |
 |---|---|---|
-| Start | `mcp__ccd_session__start_session` | `initiation: "user_asked"`; `context: "fresh"` needs `background` (80 characters at least); `use_worktree: true` for its own worktree, `false` to share this checkout; `cwd` whenever your own folder is not the project's; `model` is a model id at or below yours; `title`; `wake_when_done` |
+| Start | `mcp__ccd_session__start_session` | `initiation: "user_asked"`; `context: "fresh"` needs `background` (80 characters at least); `use_worktree: true` for its own worktree, `false` to share this checkout; `cwd` whenever your own folder is not the project's; `model` is a model id at or below yours (above yours: «Models»); `title`; `wake_when_done` |
+| Change model | `mcp__ccd_session_mgmt__set_session_model` | Counts from the session's next turn; may show the user an approval card |
 | List | `mcp__ccd_session_mgmt__list_sessions` | `linked: true` for the sessions you started |
 | One session | `mcp__ccd_session_mgmt__get_session` | Shows its model |
 | Read a report | `mcp__ccd_session_mgmt__list_events` | `limit` of 10 or more |
