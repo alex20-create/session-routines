@@ -263,6 +263,13 @@ skills beyond the installed ones?"). When a part of the task is uncovered,
 the offer names it ("Go ahead with this, and shall I look for a skill for
 X?"). When no installed skill fits, the offer is the closing question.
 
+When the reply has an "Other options" line, the same question offers the
+go-ahead in two forms: the list alone, or the list with the other options
+used where they help ("Go ahead with the list, go ahead and also use the
+other options where they help, or shall I first look for skills beyond the
+installed ones?"). A plain yes means the list alone. What each form allows
+during the work is in "After the go-ahead".
+
 ### Simple mode
 
 One line per skill, in order of use, with the short name and the reason:
@@ -300,7 +307,7 @@ Other options: if you found more relevant skills you are not recommending,
 mention them in a single line, by short name only, at most three, choosing
 those closest to the task ("These could also fit: a, b and c"). No reasons or
 descriptions. If the user asks about one, explain it then. If there are none,
-leave the line out.
+leave the line out, and the closing question offers a single go-ahead.
 
 Model: in simple mode, one line with the tier, the reason and the comparison
 with the active model, or the sentence saying you cannot see it. In phased mode, up to three lines after the phases: the
@@ -309,10 +316,42 @@ comparison with the active model and where to switch.
 
 Then a single question: whether to go ahead with the proposal or change
 something, with the search offer joined to it in the same sentence, not as
-a second question. Do not load any skill before the answer.
+a second question. When there is an "Other options" line, the go-ahead with
+them is one more answer to that question, not a question of its own. Do not
+load any skill before the answer.
 
 If no skill adds anything clear, say so in one sentence, give the model
 recommendation and close with the search offer alone.
+
+## After the go-ahead
+
+Once the user confirms, the confirmed list is the plan: the chosen skills run
+in that order, and nothing is added to it without telling the user first.
+The form of go-ahead they chose decides what happens to the other options:
+
+- **The list alone** (a plain yes counts as this): the other options stay out
+  of the plan. One joins it only as any other skill would, by telling the
+  user first.
+- **The list and the other options where they help:** those skills join the
+  plan as optional steps with no fixed place in the order. During the work,
+  watch for the point where one of them would help (a review skill once
+  there is something to review). When one would, say so in one line just
+  before loading it: which skill, that it comes from the other options, and
+  what it does here ("Also using X now, from the other options, to check the
+  change before it is shared"). Then carry on without waiting for an answer.
+  None of them has to be used. When the work is reported, say in one line
+  which of them were used, or that none was.
+
+The second form is for doing the asked-for work better, never for widening
+it. An optional skill qualifies when it improves how that work is done or
+checks it before it is built on or delivered; the review or audit that step
+4 of Part 1 sends to "Other options" is the usual case. One that would add a
+result or a part of the work the user did not ask for (the competitor
+analysis next to a calendar) does not qualify: propose it and wait for the
+answer, as for any change of scope. The permission covers only the skills on
+that line and only this task. It skips no confirmation that the skill itself
+asks for (before a download, an install or a costly run) or that the user's
+own instructions require.
 
 ## Skills that are not installed
 
@@ -469,9 +508,9 @@ skills in these sessions, whatever the local map says about searching.
 - If another installed skill also asks to run at the start of every
   conversation (using-superpowers, for example), this one goes first and only
   recommends, with that skill's own skills in the proposal when they fit.
-  Once the user confirms, the confirmed list is the plan: the chosen skills
-  run in that order, and nothing is added to it without telling the user
-  first.
+  Once the user confirms, the confirmed list is the plan (see "After the
+  go-ahead"), and that other skill adds nothing to it without telling the
+  user first.
 
 ## Style
 
