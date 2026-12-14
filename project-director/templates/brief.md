@@ -18,6 +18,8 @@ file, not in each brief, for example:
 7. A scope or product choice is the user's: ask the user, never the director.
 8. If you end BLOCKED, commit your hand-over note first: what was decided and
    how, what you wait for, what is left.
+9. The user is present in your session and answers there. A skill-selection
+   routine shows its list and waits for their yes before any skill loads.
 
 A piece whose result is a finding, a comparison, a shortlist or a verdict uses
 exploration-brief.md. Any other document brief writes its acceptance lines so

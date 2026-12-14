@@ -66,7 +66,8 @@ already ran for the same task.
 - Quick questions or conversation answered without tools.
 - The user already named the skill and the model they want.
 - More than once for the same task.
-- Unattended sessions (see "Sessions without the user").
+- Unattended sessions, as "Sessions without the user" defines them. A
+  session opened by another session is not one.
 
 ## Two modes
 
@@ -487,13 +488,31 @@ needs restarting: say so.
 
 ## Sessions without the user
 
-If the session comes from a scheduled task or the user said they will be back
-later, do not wait for confirmation: choose the mode and the skills, say at
-the top which ones you are using and why, add the model note so they see it
-when they come back, and carry on. A user who is present but wants few
-interruptions ("I don't want to babysit this") is not away: they still get
-the proposal and its closing question. Do not offer, search for or install new
-skills in these sessions, whatever the local map says about searching.
+A session is unattended only in these cases, and in no other:
+
+- it was started by a scheduled task;
+- the user said in this session that they are away and will come back later;
+- the request it was given says in so many words that nobody will be
+  answering in it.
+
+Every other session is attended, whoever opened it. A session opened by
+another session (a director, a coordinator, a parent session handing over a
+brief) is attended: the user can read it and answer in it. What only sounds
+like absence does not count: a request that came from another session, an
+instruction to report back to it, a marker for turns that end before the
+report, a request to keep interruptions low. A user who is present but wants
+few interruptions ("I don't want to babysit this") is not away. In an
+attended session the user gets the proposal and its closing question, and
+no skill loads before their answer.
+
+In an unattended session, do not wait for confirmation: choose the mode and
+the skills, say at the top which ones you are using and why, add the model
+note so they see it when they come back, and carry on. Do not offer, search
+for or install new skills in these sessions, whatever the local map says
+about searching.
+
+In either case, the list of skills goes into a reply before the first of
+them loads. Never load a skill first and name it later, or not at all.
 
 ## Other start-of-session routines
 
